@@ -35,7 +35,7 @@
       vertical-align: middle;
     }
   </style>
-  <link rel="stylesheet" href="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/libs/revealjs/dist/theme/quarto-31ab07df198f43d305cc3f7019b56524.css">
+  <link rel="stylesheet" href="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/libs/revealjs/dist/theme/quarto-d7749f958ec85bcd674032ad8a6f1ddb.css">
   <link href="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/libs/revealjs/plugin/quarto-line-highlight/line-highlight.css" rel="stylesheet">
   <link href="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/libs/revealjs/plugin/reveal-menu/menu.css" rel="stylesheet">
   <link href="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/libs/revealjs/plugin/reveal-menu/quarto-menu.css" rel="stylesheet">
@@ -668,6 +668,186 @@
   <script src="ojs-libs/plot.umd.min.js"></script>
   <script src="ojs-libs/inputs.min.js"></script>
   <!-- ============================================================
+       _extensions/slide-deck/step-animations.html
+
+       A drawing that advances with the slide's fragments (round 171).
+
+       WHAT IT GIVES A DECK
+         rpiSteps(id, {init, render, print})   ties a drawing to a slide
+         rpiAnim.tween / rpiAnim.cancel        one running animation per drawing
+         rpiPlane(el, {...})                   a first-quadrant plot in SVG
+
+       The slide holds an empty `::: {#my-plot .step-plot}` div and ordinary
+       `.fragment` elements. The deck registers the drawing under the div's id:
+
+         init(el, sec)       once, the first time the slide shows
+         render(k, animate)  on every press: k steps are showing, 0 on arrival
+         print               the step a PDF shows; the last one if absent
+
+       `animate` is true only on a forward press. Going back, jumping to the
+       slide and ?print-pdf all pass false, and render() must then draw step k
+       at once: an animation replayed backward makes the class wait. The same
+       render(k, false) is what lets a slide open at any step.
+
+       k is the highest visible fragment index plus one, so fragments that
+       share an index are one step. Set `fragment-index` from 0 by hand: the
+       copy check-layout.py measures has its `fragment` classes stripped, and
+       Reveal numbers only elements that carry the class.
+
+       WHY FRAGMENTS and not a key handler: the clicker, the menu, Speaker
+       View and the slide's URL already speak fragments, so all of them drive
+       the drawing with no further code.
+
+       WHY <head>: a figure's script sits on its slide and calls rpiSteps
+       while the body parses, before any include-after-body file has run.
+
+       The gallery's "Step Animations" section holds two worked figures. The
+       idea is Danielle Ripsman's talk "Walking the Corners"; the code is
+       written from scratch, since no license was found on the talk's.
+
+       TO REMOVE: delete this file, its line in _extension.yml, section 13f
+       of theme.scss and the gallery section.
+       ============================================================ -->
+  <script>
+  (function () {
+    "use strict";
+    var NS = "http://www.w3.org/2000/svg", drawings = {};
+    var still = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+    window.rpiSteps = function (id, drawing) { drawings[id] = drawing; };
+
+    var A = window.rpiAnim = {
+      smooth: function (t) { return t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3)/2; },
+      // Calls fn(e) each frame, e easing from 0 to 1 over ms milliseconds.
+      // One tween per owner: a new one replaces the last, so fast clicking
+      // cannot leave two fighting over the same line.
+      tween: function (owner, ms, fn) {
+        A.cancel(owner);
+        var t0 = null;
+        var frame = function (ts) {
+          if (t0 === null) t0 = ts;
+          var t = Math.min(1, (ts - t0)/ms);
+          owner._raf = t < 1 ? requestAnimationFrame(frame) : 0;
+          fn(A.smooth(t));
+        };
+        owner._raf = requestAnimationFrame(frame);
+      },
+      cancel: function (owner) {
+        if (owner._raf) cancelAnimationFrame(owner._raf);
+        owner._raf = 0;
+      }
+    };
+
+    // Options: xmax, ymax, step (grid spacing), alt (read by screen readers).
+    // Everything it returns takes data units. Colours of the axes, grid and
+    // text come from theme.scss section 13f.
+    window.rpiPlane = function (el, o) {
+      var W = 560, H = 400, left = 38, right = 34, top = 26, bottom = 30;
+      var X = function (x) { return left + x*(W - left - right)/o.xmax; };
+      var Y = function (y) { return H - bottom - y*(H - top - bottom)/o.ymax; };
+      var create = function (tag, attrs, parent) {
+        var e = document.createElementNS(NS, tag);
+        for (var k in attrs) e.setAttribute(k, attrs[k]);
+        return parent.appendChild(e);
+      };
+      var svg = create("svg", {viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": o.alt || ""}, el);
+      var make = function (tag, attrs) { return create(tag, attrs, svg); };
+
+      for (var v = 0; v <= o.xmax; v += o.step) {
+        if (v) make("line", {x1: X(v), x2: X(v), y1: Y(0), y2: Y(o.ymax), class: "sp-grid"});
+        make("text", {x: X(v), y: Y(0) + 21, "text-anchor": "middle"}).textContent = v;
+      }
+      for (v = o.step; v <= o.ymax; v += o.step) {
+        make("line", {x1: X(0), x2: X(o.xmax), y1: Y(v), y2: Y(v), class: "sp-grid"});
+        make("text", {x: X(0) - 8, y: Y(v) + 6, "text-anchor": "end"}).textContent = v;
+      }
+      make("path", {d: "M" + X(0) + "," + Y(o.ymax) + "V" + Y(0) + "H" + X(o.xmax), class: "sp-axis"});
+      [[X(o.xmax) + 8, Y(0) + 6, "1"], [X(0) - 8, Y(o.ymax) - 10, "2"]].forEach(function (q) {
+        var name = make("text", {x: q[0], y: q[1], class: "sp-name"});
+        name.textContent = "x";
+        create("tspan", {dy: 5}, name).textContent = q[2];
+      });
+
+      return {
+        svg: svg, X: X, Y: Y, make: make,
+        path: function (pts, close) {
+          return pts.map(function (p, i) {
+            return (i ? "L" : "M") + X(p[0]).toFixed(2) + "," + Y(p[1]).toFixed(2);
+          }).join("") + (close && pts.length ? "Z" : "");
+        },
+        text: function (x, y, s, attrs) {
+          var t = make("text", Object.assign({x: X(x), y: Y(y), class: "sp-fade"}, attrs));
+          t.textContent = s;
+          return t;
+        },
+        show: function (e, on) { e.style.opacity = on ? 1 : 0; },
+        // The part of a convex polygon where a[0] x + a[1] y <= b.
+        clip: function (poly, a, b) {
+          var out = [];
+          poly.forEach(function (p, i) {
+            var q = poly[(i + 1) % poly.length];
+            var f = a[0]*p[0] + a[1]*p[1] - b, g = a[0]*q[0] + a[1]*q[1] - b;
+            if (f <= 1e-9) out.push(p);
+            if ((f < -1e-9 && g > 1e-9) || (f > 1e-9 && g < -1e-9))
+              out.push([p[0] + f/(f - g)*(q[0] - p[0]), p[1] + f/(f - g)*(q[1] - p[1])]);
+          });
+          return out;
+        }
+      };
+    };
+
+    function stepOf(sec, selector) {
+      var k = 0;
+      sec.querySelectorAll(selector).forEach(function (f) {
+        k = Math.max(k, Number(f.getAttribute("data-fragment-index")) + 1);
+      });
+      return k;
+    }
+
+    function draw(sec, animate, print) {
+      if (!sec) return;
+      sec.querySelectorAll(".step-plot").forEach(function (el) {
+        var d = drawings[el.id];
+        if (!d) return;
+        if (!d._ready) { d._ready = true; d.init(el, sec); }
+        A.cancel(d);
+        animate = animate && !still.matches;
+        el.classList.toggle("sp-snap", !animate);
+        var k = !print ? stepOf(sec, ".fragment.visible")
+              : d.print !== undefined ? d.print : stepOf(sec, "[data-fragment-index]");
+        d.render(k, animate);
+      });
+    }
+
+    window.addEventListener("load", function () {
+      if (!window.Reveal || !document.querySelector(".step-plot")) return;
+      // Reveal ignores the arrow keys while an input has focus, so a slider
+      // would hold the clicker after a drag. Give focus back on release.
+      document.addEventListener("change", function (e) {
+        if (e.target.matches("input.step-slider")) e.target.blur();
+      });
+      var start = function () {
+        if (/print-pdf/.test(location.search)) {
+          document.querySelectorAll(".reveal .slides section").forEach(function (s) {
+            if (!s.querySelector("section")) draw(s, false, true);
+          });
+          return;
+        }
+        draw(Reveal.getCurrentSlide(), false);
+        Reveal.on("slidechanged", function (e) {
+          if (e.previousSlide) e.previousSlide.querySelectorAll(".step-plot").forEach(function (el) {
+            if (drawings[el.id]) A.cancel(drawings[el.id]);
+          });
+          draw(e.currentSlide, false);
+        });
+        Reveal.on("fragmentshown", function () { draw(Reveal.getCurrentSlide(), true); });
+        Reveal.on("fragmenthidden", function () { draw(Reveal.getCurrentSlide(), false); });
+      };
+      if (Reveal.isReady()) start(); else Reveal.on("ready", start);
+    });
+  })();
+  </script>
+  <!-- ============================================================
        noindex.html
        Keeps the published course out of search results.
 
@@ -1035,8 +1215,68 @@ Z = \$40(10) + \$50(20) = \$1{,}400
 </div>
 </div>
 </section>
-<section id="coordinate-axes" class="slide level2">
-<h2>Coordinate Axes</h2>
+<section id="labor-constraint-from-the-line-to-the-area" class="slide level2">
+<h2>Labor Constraint: From the Line to the Area</h2>
+<!-- STEP ANIMATIONS (2026-12-22). This slide and the next two replace nine
+     static ones, "Coordinate Axes" to "Optimal Solution": each press draws
+     the next layer. step-animations.html in the extension documents the
+     calls. The first script holds the data and the drawing all three share.
+     The axes run to 64, as in lp_axes(), so the graph keeps its scale when
+     the matplotlib slides take over at "Optimal Solution Coordinates". -->
+<script>
+(function () {
+  // Each resource is a[0] x1 + a[1] x2 <= b; `ends` are its intercepts,
+  // `at` places its name; `inside` puts the horizontal intercept's label
+  // left of its point, clear of the other line.
+  var LAB = {a: [1, 2], b: 40, ends: [[0, 20], [40, 0]], color: "#1D4158", name: "labor", at: [37, 4]};
+  var CLAY = {a: [4, 3], b: 120, ends: [[0, 40], [30, 0]], color: "#006EB0", name: "clay", at: [16, 24], inside: true};
+  var BOX = [[0, 0], [64, 0], [64, 64], [0, 64]];
+
+  // The line with its two intercepts. pathLength 1 makes the dash offset
+  // run from 1 (nothing drawn) to 0 (all of it).
+  function constraint(P, r, at) {
+    at = at || r.at;
+    var line = P.make("path", {d: P.path(r.ends), fill: "none", stroke: r.color, "stroke-width": 3, pathLength: 1, "stroke-dasharray": 1});
+    var name = P.text(at[0], at[1], r.name, {style: "fill:" + r.color + ";font-weight:600;font-size:19px"});
+    var ends = r.ends.map(function (p) {
+      return [P.make("circle", {cx: P.X(p[0]), cy: P.Y(p[1]), r: 6, fill: r.color, class: "sp-fade"}),
+              P.text(p[0], p[1], "(" + p[0] + ", " + p[1] + ")", Object.assign({dy: -10, style: "fill:" + r.color},
+                r.inside && !p[1] ? {dx: -18, "text-anchor": "end"} : {dx: 10}))];
+    });
+    return {
+      draw: function (t) { line.setAttribute("stroke-dashoffset", 1 - t); line.style.opacity = t > 0 ? 1 : 0; },
+      name: function (on) { P.show(name, on); },
+      ends: function (on) { ends.forEach(function (e) { P.show(e[0], on); P.show(e[1], on); }); }
+    };
+  }
+
+  // `poly` cut by r, the cut line t of the way from the farthest point
+  // still in to its final place.
+  function cut(P, poly, r, t) {
+    var far = Math.max.apply(null, poly.map(function (p) { return r.a[0]*p[0] + r.a[1]*p[1]; }));
+    return P.clip(poly, r.a, r.b + (1 - t)*(far - r.b));
+  }
+
+  window.beaverCreek = {LAB: LAB, CLAY: CLAY, BOX: BOX, constraint: constraint, cut: cut,
+    plane: function (el, alt) { return rpiPlane(el, {xmax: 64, ymax: 64, step: 10, alt: alt}); },
+    area: function (P) { return P.make("path", {fill: "#1D4158", "fill-opacity": .15}); }};
+
+  rpiSteps("labor-plot", {
+    init: function (el) {
+      var P = this.P = beaverCreek.plane(el, "Labor constraint line and the area on or below it");
+      this.fill = beaverCreek.area(P);
+      this.line = constraint(P, LAB, [22, 11]);
+    },
+    area: function (t) { this.fill.setAttribute("d", t > 0 ? this.P.path(cut(this.P, BOX, LAB, t), true) : ""); },
+    render: function (k, animate) {
+      var me = this, line = this.line;
+      line.ends(k >= 1); line.name(k >= 1); line.draw(k >= 1 ? 1 : 0); this.area(k >= 2 ? 1 : 0);
+      if (animate && k === 1) rpiAnim.tween(this, 1100, line.draw);
+      if (animate && k === 2) rpiAnim.tween(this, 1100, function (e) { me.area(Math.max(e, .001)); });
+    }
+  });
+})();
+</script>
 <div class="columns">
 <div class="column" style="width:36%;">
 <p><span class="math display">\[
@@ -1048,191 +1288,190 @@ Z = \$40(10) + \$50(20) = \$1{,}400
   &amp; x_1,\, x_2 \ge 0
 \end{aligned}
 \]</span></p>
-<p>Bowls on the horizontal axis, mugs on the vertical axis. Non-negativity keeps us in the first quadrant.</p>
+<p>Bowls across, mugs up, both <span class="math inline">\(\ge 0\)</span>.</p>
+<div class="fragment" data-fragment-index="0">
+<p><strong>Line:</strong> <span class="math inline">\(x_1 + 2x_2 = 40\)</span>, drawn through its two intercepts.</p>
+</div>
+<div class="fragment" data-fragment-index="1">
+<p><strong>Area:</strong> <span class="math inline">\(\le\)</span> admits every point <em>on or below</em> the line.</p>
+</div>
 </div><div class="column" style="width:60%;">
-<div id="2c9fcc6a" class="cell" data-execution_count="2">
-<div class="cell-output cell-output-display">
-<div>
-<figure>
-<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-3-output-1.png"></p>
-</figure>
-</div>
-</div>
+<div id="labor-plot" class="step-plot">
+
 </div>
 </div></div>
+<aside class="notes">
+<p>Bowls on the horizontal axis, mugs on the vertical. Non-negativity keeps us in the first quadrant.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
 </section>
-<section id="labor-constraint" class="slide level2">
-<h2>Labor Constraint</h2>
+<section id="clay-constraint-and-the-feasible-region" class="slide level2">
+<h2>Clay Constraint and the Feasible Region</h2>
+<script>
+(function () {
+  var BC = window.beaverCreek;
+  rpiSteps("region-plot", {
+    init: function (el) {
+      var P = this.P = BC.plane(el, "Labor and clay constraints and the feasible region");
+      this.fill = BC.area(P);
+      this.labor = BC.constraint(P, BC.LAB); this.clay = BC.constraint(P, BC.CLAY);
+      this.labor.draw(1); this.labor.name(true); this.labor.ends(false);
+      this.word = P.text(8, 6, "feasible", {style: "font-size:19px"});
+      this.base = P.clip(BC.BOX, BC.LAB.a, BC.LAB.b);
+    },
+    area: function (t) { this.fill.setAttribute("d", this.P.path(t > 0 ? BC.cut(this.P, this.base, BC.CLAY, t) : this.base, true)); },
+    render: function (k, animate) {
+      var me = this, clay = this.clay;
+      clay.ends(k === 1); clay.name(k >= 1); clay.draw(k >= 1 ? 1 : 0); this.area(k >= 2 ? 1 : 0);
+      this.P.show(this.word, k >= 3);
+      if (animate && k === 1) rpiAnim.tween(this, 1100, clay.draw);
+      if (animate && k === 2) rpiAnim.tween(this, 1100, function (e) { me.area(e); });
+    }
+  });
+})();
+</script>
 <div class="columns">
 <div class="column" style="width:36%;">
-<p><span class="math display">\[
-x_1 + 2x_2 = 40
-\]</span></p>
-<ul>
-<li>Intercepts: <span class="math inline">\((40, 0)\)</span> and <span class="math inline">\((0, 20)\)</span></li>
-<li>Plot the line through both intercepts</li>
-</ul>
-</div><div class="column" style="width:60%;">
-<div id="fef4404f" class="cell" data-execution_count="3">
-<div class="cell-output cell-output-display">
-<div>
-<figure>
-<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-4-output-1.png"></p>
-</figure>
+<p>The labor area again.</p>
+<div class="fragment" data-fragment-index="0">
+<p><strong>Clay line:</strong> <span class="math inline">\(4x_1 + 3x_2 = 120\)</span>, through its two intercepts.</p>
 </div>
+<div class="fragment" data-fragment-index="1">
+<p><strong>Clay area:</strong> on or below it.</p>
 </div>
-</div>
-</div></div>
-</section>
-<section id="labor-constraint-area" class="slide level2">
-<h2>Labor Constraint Area</h2>
-<div class="columns">
-<div class="column" style="width:36%;">
-<p><span class="math display">\[
-x_1 + 2x_2 \le 40
-\]</span></p>
-<p>The inequality admits every point <em>on or below</em> the line: the shaded triangle is the labor constraint area.</p>
-</div><div class="column" style="width:60%;">
-<div id="2fe82b2a" class="cell" data-execution_count="4">
-<div class="cell-output cell-output-display">
-<div>
-<figure>
-<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-5-output-1.png"></p>
-</figure>
-</div>
-</div>
-</div>
-</div></div>
-</section>
-<section id="clay-constraint-area" class="slide level2">
-<h2>Clay Constraint Area</h2>
-<div class="columns">
-<div class="column" style="width:36%;">
-<p><span class="math display">\[
-4x_1 + 3x_2 \le 120
-\]</span></p>
-<ul>
-<li>Intercepts: <span class="math inline">\((30, 0)\)</span> and <span class="math inline">\((0, 40)\)</span></li>
-<li>Again, feasible points lie on or below the line</li>
-</ul>
-</div><div class="column" style="width:60%;">
-<div id="6a4ba9fd" class="cell" data-execution_count="5">
-<div class="cell-output cell-output-display">
-<div>
-<figure>
-<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-6-output-1.png"></p>
-</figure>
-</div>
-</div>
-</div>
-</div></div>
-</section>
-<section id="both-constraints" class="slide level2">
-<h2>Both Constraints</h2>
-<div class="columns">
-<div class="column" style="width:36%;">
-<p>Both constraint lines on one graph. A production plan must satisfy <em>both</em> restrictions at once, plus non-negativity.</p>
-</div><div class="column" style="width:60%;">
-<div id="271a92df" class="cell" data-execution_count="6">
-<div class="cell-output cell-output-display">
-<div>
-<figure>
-<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-7-output-1.png"></p>
-</figure>
-</div>
-</div>
-</div>
-</div></div>
-</section>
-<section id="feasible-solution-area" class="slide level2">
-<h2>Feasible Solution Area</h2>
-<div class="columns">
-<div class="column" style="width:36%;">
+<div class="fragment" data-fragment-index="2">
 <div class="callout callout-note no-icon callout-titled callout-style-default">
 <div class="callout-body">
 <div class="callout-title">
 <p><strong>Feasible Region</strong></p>
 </div>
 <div class="callout-content">
-<p>The set of points satisfying <em>all</em> constraints simultaneously. Every feasible production plan lives here.</p>
+<p>The points satisfying <em>all</em> constraints at once.</p>
+</div>
 </div>
 </div>
 </div>
 </div><div class="column" style="width:60%;">
-<div id="ab439168" class="cell" data-execution_count="7">
-<div class="cell-output cell-output-display">
-<div>
-<figure>
-<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-8-output-1.png"></p>
-</figure>
-</div>
-</div>
+<div id="region-plot" class="step-plot">
+
 </div>
 </div></div>
+<aside class="notes">
+<p>A plan must satisfy both restrictions at once, plus non-negativity. Every feasible production plan lives in the shaded region.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
 </section>
-<section id="objective-function-line-for-z-800" class="slide level2">
-<h2>Objective Function Line for <span class="math inline">\(Z = \$800\)</span></h2>
+<section id="the-profit-line-and-the-optimal-solution" class="slide level2">
+<h2>The Profit Line and the Optimal Solution</h2>
+<!-- Presses take Z to 800, 1,200, the optimum at 1,360, then 1,600, past
+     the region. The slider does the same by hand and snaps to 1,360 within
+     $20. The empty fragment is the last press, which adds no text. -->
+<script>
+(function () {
+  var BC = window.beaverCreek, STOPS = [0, 800, 1200, 1360, 1600];
+  rpiSteps("profit-plot", {
+    print: 3,   // a handout stops at the optimum, not past it
+    init: function (el, sec) {
+      var P = this.P = BC.plane(el, "Profit lines sliding across the feasible region to the optimal corner"), me = this;
+      this.R = P.clip(P.clip(BC.BOX, BC.LAB.a, BC.LAB.b), BC.CLAY.a, BC.CLAY.b);
+      BC.area(P).setAttribute("d", P.path(this.R, true));
+      this.below = P.make("path", {fill: "#D6001C", "fill-opacity": .13});
+      [BC.LAB, BC.CLAY].forEach(function (r) { var c = BC.constraint(P, r); c.draw(1); c.name(true); c.ends(false); });
+      // The lines already passed stay, faint, to show they are parallel.
+      this.past = [800, 1200].map(function (z) {
+        return {z: z, line: P.make("path", {d: me.level(z), fill: "none", stroke: "#D6001C", "stroke-opacity": .4, "stroke-width": 2, class: "sp-fade"})};
+      });
+      this.line = P.make("path", {fill: "none", stroke: "#D6001C", "stroke-width": 3, "stroke-dasharray": "9 6"});
+      this.dot = P.make("circle", {cx: P.X(24), cy: P.Y(8), r: 7, fill: "#D6001C", class: "sp-fade"});
+      this.name = P.text(24, 8, "optimal", {dx: 12, dy: -12, style: "fill:#D6001C;font-weight:600;font-size:19px"});
+      this.none = P.text(30, 32, "no feasible plan on this line", {style: "fill:#D6001C"});
+      this.read = sec.querySelector("#z-read"); this.slider = sec.querySelector("#z-slider");
+      this.slider.addEventListener("input", function () {
+        rpiAnim.cancel(me);
+        var z = Number(me.slider.value);
+        me.at(Math.abs(z - 1360) < 20 ? 1360 : z);
+      });
+    },
+    level: function (z) { return this.P.path([[0, z/50], [z/40, 0]]); },
+    at: function (z) {
+      var P = this.P, out = z > 1360.001;
+      this.z = z;
+      this.line.setAttribute("d", this.level(z));
+      this.line.style.opacity = out ? .55 : 1;
+      this.below.setAttribute("d", P.path(P.clip(this.R, [40, 50], z), true));
+      this.past.forEach(function (q) { P.show(q.line, z > q.z + 1); });
+      P.show(this.dot, z > 1359.999); P.show(this.name, z > 1359.999); P.show(this.none, out);
+      this.read.textContent = "Z = $" + Math.round(z).toLocaleString("en-US");
+      this.slider.value = z;
+    },
+    render: function (k, animate) {
+      var me = this, from = this.z || 0, to = STOPS[k];
+      if (animate) rpiAnim.tween(this, 1300, function (e) { me.at(from + (to - from)*e); });
+      else this.at(to);
+    }
+  });
+})();
+</script>
 <div class="columns">
 <div class="column" style="width:36%;">
-<p><span class="math display">\[
-\$800 = 40x_1 + 50x_2
-\]</span></p>
-<p>Every point on this line earns exactly $800. The line’s slope is <span class="math inline">\(-\tfrac{4}{5}\)</span>, set by the profit coefficients.</p>
-</div><div class="column" style="width:60%;">
-<div id="1abf979e" class="cell" data-execution_count="8">
-<div class="cell-output cell-output-display">
-<div>
-<figure>
-<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-9-output-1.png"></p>
-</figure>
+<p><span class="math inline">\(40x_1 + 50x_2 = Z\)</span></p>
+<p><span id="z-read" class="step-read">Z = $0</span></p>
+<input id="z-slider" class="step-slider" type="range" min="0" max="1600" step="10" value="0" aria-label="Profit Z">
+<div class="fragment" data-fragment-index="0">
+<p>Every point on the line earns <span class="math inline">\(Z\)</span>. Slope: <span class="math inline">\(-\tfrac{4}{5}\)</span>.</p>
 </div>
+<div class="fragment" data-fragment-index="1">
+<p>Higher <span class="math inline">\(Z\)</span>: a <strong>parallel</strong> line.</p>
 </div>
-</div>
-</div></div>
-</section>
-<section id="alternative-objective-function-lines" class="slide level2">
-<h2>Alternative Objective Function Lines</h2>
-<div class="columns">
-<div class="column" style="width:36%;">
-<p>Profit lines for <span class="math inline">\(Z = 800\)</span>, <span class="math inline">\(1{,}200\)</span>, and <span class="math inline">\(1{,}600\)</span> are <strong>parallel</strong>: same slope, higher intercept.</p>
-<p>Pushing the line outward increases profit, until the feasible region ends.</p>
-</div><div class="column" style="width:60%;">
-<div id="2dc90a2c" class="cell" data-execution_count="9">
-<div class="cell-output cell-output-display">
-<div>
-<figure>
-<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-10-output-1.png"></p>
-</figure>
-</div>
-</div>
-</div>
-</div></div>
-</section>
-<section id="optimal-solution" class="slide level2">
-<h2>Optimal Solution</h2>
-<div class="columns">
-<div class="column" style="width:36%;">
+<div class="fragment" data-fragment-index="2">
 <div class="callout callout-important no-icon callout-titled callout-style-default">
 <div class="callout-body">
 <div class="callout-title">
 <p><strong>Optimal Point</strong></p>
 </div>
 <div class="callout-content">
-<p>The optimal solution is the <em>last point the objective function line touches</em> as it leaves the feasible solution area.</p>
+<p>The <em>last point the line touches</em> as it leaves.</p>
 </div>
 </div>
 </div>
+</div>
+<p><span class="fragment" data-fragment-index="3"></span></p>
 </div><div class="column" style="width:60%;">
-<div id="d19bff02" class="cell" data-execution_count="10">
-<div class="cell-output cell-output-display">
-<div>
-<figure>
-<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-11-output-1.png"></p>
-</figure>
-</div>
-</div>
+<div id="profit-plot" class="step-plot">
+
 </div>
 </div></div>
+<aside class="notes">
+<p>The slope, -4/5, comes from the profit coefficients, 40 and 50, so every profit line is parallel. Pushing it outward raises profit until the feasible region ends.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
 </section>
 <section id="optimal-solution-coordinates" class="slide level2">
 <h2>Optimal Solution Coordinates</h2>
@@ -1259,11 +1498,11 @@ x_1 + 2x_2  &amp;= 40 \\
 </div>
 </div>
 </div><div class="column" style="width:60%;">
-<div id="434380a4" class="cell" data-execution_count="11">
+<div id="d84e4c65" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
-<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-12-output-1.png"></p>
+<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-3-output-1.png" width="1040" height="720"></p>
 </figure>
 </div>
 </div>
@@ -1313,11 +1552,11 @@ x_1 + 2x_2  &amp;= 40 \\
 </div>
 </div>
 </div><div class="column" style="width:60%;">
-<div id="fcbbf80c" class="cell" data-execution_count="12">
+<div id="5daea827" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
-<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-13-output-1.png"></p>
+<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-4-output-1.png" width="1040" height="720"></p>
 </figure>
 </div>
 </div>
@@ -1351,11 +1590,11 @@ x_1 + 2x_2  &amp;= 40 \\
 </div>
 <p>The steeper profit line changes <em>which</em> corner wins.</p>
 </div><div class="column" style="width:60%;">
-<div id="b53d89a0" class="cell" data-execution_count="13">
+<div id="1eada74b" class="cell" data-execution_count="4">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
-<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-14-output-1.png"></p>
+<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-5-output-1.png" width="1040" height="720"></p>
 </figure>
 </div>
 </div>
@@ -1396,11 +1635,11 @@ x_1 + 2x_2  &amp;= 40 \\
 <p>where <span class="math inline">\(x_1\)</span> = bowls, <span class="math inline">\(x_2\)</span> = mugs, and <span class="math inline">\(s_1, s_2\)</span> are slack variables.</p>
 <p>At <span class="math inline">\(B\)</span> both resources are fully used; at <span class="math inline">\(A\)</span> clay is left over; at <span class="math inline">\(C\)</span> labor is left over.</p>
 </div><div class="column" style="width:56%;">
-<div id="278eb351" class="cell" data-execution_count="14">
+<div id="4800233b" class="cell" data-execution_count="5">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
-<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-15-output-1.png"></p>
+<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-6-output-1.png" width="1040" height="720"></p>
 </figure>
 </div>
 </div>
@@ -1520,11 +1759,11 @@ Minimize <span class="math inline">\(Z = \$6x_1 + \$3x_2\)</span>
 \]</span></p>
 <p>With <span class="math inline">\(\ge\)</span> constraints, feasible points lie <em>on or above</em> each line.</p>
 </div><div class="column" style="width:60%;">
-<div id="b024054d" class="cell" data-execution_count="15">
+<div id="4d2f487b" class="cell" data-execution_count="6">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
-<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-16-output-1.png"></p>
+<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-7-output-1.png" width="1040" height="720"></p>
 </figure>
 </div>
 </div>
@@ -1538,11 +1777,11 @@ Minimize <span class="math inline">\(Z = \$6x_1 + \$3x_2\)</span>
 <p>The feasible region now extends <strong>upward without bound</strong>: you can always buy more fertilizer.</p>
 <p>Cost, however, pulls the solution <em>toward</em> the origin.</p>
 </div><div class="column" style="width:60%;">
-<div id="686468c0" class="cell" data-execution_count="16">
+<div id="c7c8144f" class="cell" data-execution_count="7">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
-<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-17-output-1.png"></p>
+<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-8-output-1.png" width="1040" height="720"></p>
 </figure>
 </div>
 </div>
@@ -1576,11 +1815,11 @@ Minimize <span class="math inline">\(Z = \$6x_1 + \$3x_2\)</span>
 </div>
 </div>
 </div><div class="column" style="width:60%;">
-<div id="a79fa107" class="cell" data-execution_count="17">
+<div id="d0104ac4" class="cell" data-execution_count="8">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
-<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-18-output-1.png"></p>
+<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-9-output-1.png" width="1040" height="720"></p>
 </figure>
 </div>
 </div>
@@ -1660,11 +1899,11 @@ Minimize <span class="math inline">\(Z = \$6x_1 + \$3x_2\)</span>
 </div>
 </div>
 </div><div class="column" style="width:60%;">
-<div id="8af7b44f" class="cell" data-execution_count="18">
+<div id="c45319b1" class="cell" data-execution_count="9">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
-<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-19-output-1.png"></p>
+<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-10-output-1.png" width="1040" height="720"></p>
 </figure>
 </div>
 </div>
@@ -1710,11 +1949,11 @@ Minimize <span class="math inline">\(Z = \$6x_1 + \$3x_2\)</span>
 \]</span></p>
 <p>The objective function is <span class="alert">parallel</span> to the clay constraint (slope <span class="math inline">\(-\tfrac{4}{3}\)</span>). Every point on segment <span class="math inline">\(BC\)</span> earns <span class="math inline">\(Z = \$1{,}200\)</span>.</p>
 </div><div class="column" style="width:60%;">
-<div id="92087d9b" class="cell" data-execution_count="19">
+<div id="c503b7f4" class="cell" data-execution_count="10">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
-<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-20-output-1.png"></p>
+<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-11-output-1.png" width="1040" height="720"></p>
 </figure>
 </div>
 </div>
@@ -1737,11 +1976,11 @@ Minimize <span class="math inline">\(Z = \$6x_1 + \$3x_2\)</span>
 \]</span></p>
 <p>Every possible solution violates at least one constraint: the three regions share no common point.</p>
 </div><div class="column" style="width:60%;">
-<div id="644f4c32" class="cell" data-execution_count="20">
+<div id="6b188e10" class="cell" data-execution_count="11">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
-<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-21-output-1.png"></p>
+<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-12-output-1.png" width="1040" height="720"></p>
 </figure>
 </div>
 </div>
@@ -1763,11 +2002,11 @@ Minimize <span class="math inline">\(Z = \$6x_1 + \$3x_2\)</span>
 \]</span></p>
 <p>The feasible strip extends forever to the right, so the objective value increases <span class="alert">indefinitely</span>. No finite optimum exists.</p>
 </div><div class="column" style="width:60%;">
-<div id="5f562f80" class="cell" data-execution_count="21">
+<div id="c9d047ba" class="cell" data-execution_count="12">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
-<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-22-output-1.png"></p>
+<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-13-output-1.png" width="1040" height="720"></p>
 </figure>
 </div>
 </div>
@@ -1885,11 +2124,11 @@ Minimize <span class="math inline">\(Z = \$6x_1 + \$3x_2\)</span>
 \]</span></p>
 <p>The feasible space is the intersection of all constraints. Identify which line is which.</p>
 </div><div class="column" style="width:60%;">
-<div id="dc2544f0" class="cell" data-execution_count="22">
+<div id="fed7e84d" class="cell" data-execution_count="13">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
-<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-23-output-1.png"></p>
+<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-14-output-1.png" width="1040" height="720"></p>
 </figure>
 </div>
 </div>
@@ -1943,11 +2182,11 @@ Minimize <span class="math inline">\(Z = \$6x_1 + \$3x_2\)</span>
 </div>
 </div>
 </div><div class="column" style="width:60%;">
-<div id="23ad7455" class="cell" data-execution_count="23">
+<div id="f82b98a0" class="cell" data-execution_count="14">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
-<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-24-output-1.png"></p>
+<p><img data-src="1_Linear_Programming_Model_Formulation_and_Graphical_Solution_files/figure-revealjs/cell-15-output-1.png" width="1040" height="720"></p>
 </figure>
 </div>
 </div>
